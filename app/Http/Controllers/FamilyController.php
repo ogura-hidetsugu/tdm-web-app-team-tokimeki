@@ -47,8 +47,7 @@ class FamilyController extends Controller
             }
         }
 
-        // 招待コード（グループごとに固定生成）
-        $inviteCode = 'TOKI-' . strtoupper(substr(md5($group->id . 'tokimeki'), 0, 6));
+        $inviteCode = $group->invite_code;
 
         return view('family.index', compact('group', 'members', 'entries', 'activities', 'inviteCode'));
     }

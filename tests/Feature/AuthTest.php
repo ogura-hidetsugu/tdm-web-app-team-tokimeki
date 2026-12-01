@@ -37,6 +37,8 @@ class AuthTest extends TestCase
     public function test_new_user_can_register_and_initial_group_is_created(): void
     {
         $response = $this->post('/register', [
+            'display_name' => '花子',
+            'family_choice' => 'create',
             'email' => 'hanako@example.com',
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
@@ -47,7 +49,7 @@ class AuthTest extends TestCase
 
         $user = User::where('email', 'hanako@example.com')->first();
         $this->assertNotNull($user);
-        $this->assertSame('hanako', $user->display_name);
+        $this->assertSame('花子', $user->display_name);
         $this->assertTrue(Hash::check('secret123', $user->password));
 
         $group = $user->primaryGroup();
@@ -55,7 +57,7 @@ class AuthTest extends TestCase
         $this->assertGreaterThan(0, Store::where('group_id', $group->id)->count());
         $this->assertGreaterThan(0, Category::where('group_id', $group->id)->count());
 
-        $this->get('/')->assertStatus(200)->assertSee('hanako');
+        $this->get('/')->assertStatus(200)->assertSee('花子');
     }
 
     public function test_register_validates_duplicate_email_and_password_confirmation(): void
@@ -63,6 +65,8 @@ class AuthTest extends TestCase
         User::factory()->create(['email' => 'taken@example.com']);
 
         $response = $this->from('/register')->post('/register', [
+            'display_name' => '花子',
+            'family_choice' => 'create',
             'email' => 'taken@example.com',
             'password' => 'short',
             'password_confirmation' => 'mismatch',
