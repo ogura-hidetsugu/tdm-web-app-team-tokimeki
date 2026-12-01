@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Group;
 use App\Models\Item;
 use App\Models\ShoppingEntry;
 use App\Models\StockMovement;
@@ -127,11 +128,15 @@ class ShoppingController extends Controller
 
     public function toggle(Request $request, $id)
     {
-        $validated = $request->validate(['status' => ['required', 'in:購入済,未購入']]);
+        $validated = $request->validate([
+            'status' => ['required', 'in:購入済,未購入'],
+            'stock_choice' => ['nullable', 'string', 'max:30'],
+        ]);
         $group = $this->ensureCurrentGroup();
         $user = $this->currentUser();
 
         $result = DB::transaction(function () use ($id, $group, $user, $validated) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
             $entry = ShoppingEntry::where('group_id', $group->id)->lockForUpdate()->findOrFail($id);
             $targetStatus = $validated['status'];
             if ($entry->status === $targetStatus) {
@@ -139,11 +144,57 @@ class ShoppingController extends Controller
             }
 
             $item = null;
+            $created = false;
             if ($entry->item_id !== null) {
                 $item = Item::where('group_id', $group->id)->lockForUpdate()->findOrFail($entry->item_id);
+                if ($item->archived_at !== null) {
+                    return ['error', '紐付いた商品はアーカイブされています。在庫を確認してください。'];
+                }
                 if ($targetStatus === '未購入' && $item->stock_quantity < 1) {
                     return ['error', '在庫が0個のため未購入に戻せません。在庫を確認してください。'];
                 }
+            } elseif ($targetStatus === '購入済') {
+                if (! class_exists(\Normalizer::class)) {
+                    return ['error', '商品名を照合できません。管理者にPHPのintl拡張について相談してください。'];
+                }
+                $name = $this->normalizedItemName($entry->name);
+                if ($name === '') {
+                    return ['error', '商品名が空のため在庫に登録できません。買い物項目を確認してください。'];
+                }
+                $candidates = Item::where('group_id', $group->id)->whereNull('archived_at')
+                    ->with(['category', 'defaultStore'])->orderBy('id')->get()
+                    ->filter(fn ($candidate) => $this->normalizedItemName($candidate->name) === $name)->values();
+                $choice = $validated['stock_choice'] ?? null;
+                if ($candidates->count() > 1 && $choice === null) {
+                    return ['choose', $entry, $candidates];
+                }
+                if ($choice !== null && $candidates->count() <= 1) {
+                    return ['error', '候補が変更されました。もう一度購入操作を行ってください。'];
+                }
+                if ($choice !== null && $choice !== 'new') {
+                    $item = $candidates->first(fn ($candidate) => (string) $candidate->id === $choice);
+                    if (! $item) {
+                        return ['error', '選択した商品は利用できません。もう一度購入操作を行ってください。'];
+                    }
+                } elseif ($choice === null && $candidates->count() === 1) {
+                    $item = $candidates->first();
+                }
+                if ($item) {
+                    $item = Item::where('group_id', $group->id)->whereNull('archived_at')->lockForUpdate()->findOrFail($item->id);
+                } else {
+                    $storeId = Store::where('group_id', $group->id)->whereKey($entry->store_id)->value('id');
+                    $item = Item::create([
+                        'group_id' => $group->id,
+                        'name' => $name,
+                        'default_store_id' => $storeId,
+                        'stock_quantity' => 0,
+                        'reorder_level' => 1,
+                        'is_recurring' => false,
+                        'created_by_user_id' => $user->id,
+                    ]);
+                    $created = true;
+                }
+                $entry->item_id = $item->id;
             }
 
             if ($item) {
@@ -167,15 +218,33 @@ class ShoppingController extends Controller
             $entry->purchased_at = $targetStatus === '購入済' ? now() : null;
             $entry->save();
 
-            $message = '「' . $entry->name . '」を' . ($targetStatus === '購入済' ? '購入済みにしました。' : '未購入に戻しました。');
-            if (! $item) {
-                $message .= '在庫の商品に紐付いていないため、在庫は変更していません。';
+            if ($targetStatus === '購入済' && $created) {
+                $message = '購入済みにし、おうちの在庫に「' . $item->name . '」を1個登録しました。';
+            } elseif ($targetStatus === '購入済' && $item) {
+                $message = '購入済みにし、「' . $item->name . '」の在庫を1個増やしました。';
+            } elseif ($item) {
+                $message = '「' . $entry->name . '」を未購入に戻し、在庫を1個減らしました。';
+            } else {
+                $message = '「' . $entry->name . '」を未購入に戻しました。在庫は変更していません。';
             }
 
             return ['success', $message];
         }, 3);
 
-        return back()->with($result[0], $result[1]);
+        if ($result[0] === 'choose') {
+            return response()->view('shopping.choose-stock', ['entry' => $result[1], 'candidates' => $result[2]]);
+        }
+
+        $redirect = $request->filled('stock_choice') ? redirect()->route('shopping.index') : back();
+
+        return $redirect->with($result[0], $result[1]);
+    }
+
+    private function normalizedItemName(string $name): string
+    {
+        $trimmed = preg_replace('/^[ \x{3000}]+|[ \x{3000}]+$/u', '', $name);
+
+        return \Normalizer::normalize($trimmed, \Normalizer::FORM_C);
     }
 
     public function destroy($id)
