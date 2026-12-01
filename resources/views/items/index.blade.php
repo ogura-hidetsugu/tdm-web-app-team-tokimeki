@@ -63,6 +63,7 @@
                             {{ $item->category ? $item->category->name : 'その他' }}
                         </span>
 
+                        <a href="{{ route('items.edit', $item->id) }}" class="text-sm font-bold text-brand-blue hover:underline">編集</a>
                         <form action="{{ route('items.destroy', $item->id) }}" method="POST" onsubmit="return confirm('「{{ $item->name }}」を削除しますか？')">
                             @csrf
                             @method('DELETE')

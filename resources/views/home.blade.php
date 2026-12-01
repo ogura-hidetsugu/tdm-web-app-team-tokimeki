@@ -459,9 +459,10 @@
                         @forelse($recentShoppingEntries as $entry)
                             <div class="flex items-center justify-between p-2.5 rounded-xl {{ $entry->status === '購入済' ? 'bg-slate-50 opacity-60' : 'bg-blue-50/50' }}">
                                 <div class="flex items-center gap-2">
-                                    <form action="{{ route('shopping.toggle', $entry->id) }}" method="POST">
+                                    <form action="{{ route('shopping.toggle', $entry->id) }}" method="POST" onsubmit="this.querySelector('button[type=submit]').disabled = true">
                                         @csrf
-                                        <button type="submit" class="w-5 h-5 rounded-full border-2 {{ $entry->status === '購入済' ? 'bg-emerald-500 border-emerald-500 text-white flex items-center justify-center' : 'border-blue-300 hover:border-brand-blue' }}">
+                                        <input type="hidden" name="status" value="{{ $entry->status === '購入済' ? '未購入' : '購入済' }}">
+                                        <button type="submit" aria-label="{{ $entry->status === '購入済' ? '未購入に戻す' : '購入済みにする' }}" class="w-5 h-5 rounded-full border-2 {{ $entry->status === '購入済' ? 'bg-emerald-500 border-emerald-500 text-white flex items-center justify-center' : 'border-blue-300 hover:border-brand-blue' }}">
                                             @if($entry->status === '購入済')
                                                 <svg class="w-3 h-3 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                                                     <polyline points="20 6 9 17 4 12" />

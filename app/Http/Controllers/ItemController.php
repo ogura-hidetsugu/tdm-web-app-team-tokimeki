@@ -137,6 +137,97 @@ class ItemController extends Controller
         return redirect()->route('items.index')->with('success', '「' . $item->name . '」をおうちの在庫に登録しました！');
     }
 
+    public function edit($id)
+    {
+        $group = $this->ensureCurrentGroup();
+        $item = Item::where('group_id', $group->id)->whereNull('archived_at')->findOrFail($id);
+        $categories = Category::where('group_id', $group->id)->orderBy('sort_order')->get();
+        $stores = Store::where('group_id', $group->id)->orderBy('sort_order')->get();
+
+        return view('items.edit', compact('item', 'categories', 'stores', 'group'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $group = $this->ensureCurrentGroup();
+        $user = $this->currentUser();
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'category_id' => ['nullable', \Illuminate\Validation\Rule::exists('categories', 'id')->where('group_id', $group->id)],
+            'default_store_id' => ['nullable', \Illuminate\Validation\Rule::exists('stores', 'id')->where('group_id', $group->id)],
+            'memo' => ['nullable', 'string', 'max:1000'],
+            'product_url' => ['nullable', 'url', 'max:2048'],
+            'photo_action' => ['required', 'in:keep,replace,remove'],
+            'photo' => ['required_if:photo_action,replace', 'nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:5120'],
+            'photo_display' => ['required', 'in:cutout,original'],
+            'is_recurring' => ['required', 'boolean'],
+            'purchase_cycle_days' => ['nullable', 'integer', 'between:1,365', 'required_if:is_recurring,1'],
+            'stock_quantity' => ['required', 'integer', 'between:0,9999'],
+            'reorder_level' => ['required', 'integer', 'between:0,9999'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+        $newPhoto = null;
+        try {
+            $saved = DB::transaction(function () use ($id, $group, $user, $validated, $request, &$newPhoto) {
+                Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+                $item = Item::where('group_id', $group->id)->whereNull('archived_at')->lockForUpdate()->findOrFail($id);
+                if ((int) $item->version !== (int) $validated['version']) {
+                    return false;
+                }
+                $change = (int) $validated['stock_quantity'] - $item->stock_quantity;
+                $item->fill([
+                    'name' => $validated['name'],
+                    'category_id' => $validated['category_id'] ?? null,
+                    'default_store_id' => $validated['default_store_id'] ?? null,
+                    'memo' => $validated['memo'] ?? null,
+                    'product_url' => $validated['product_url'] ?? null,
+                    'photo_display' => $validated['photo_display'],
+                    'is_recurring' => (bool) $validated['is_recurring'],
+                    'purchase_cycle_days' => $validated['is_recurring'] ? $validated['purchase_cycle_days'] : null,
+                    'stock_quantity' => $validated['stock_quantity'],
+                    'reorder_level' => $validated['reorder_level'],
+                ]);
+                if ($validated['photo_action'] === 'remove') {
+                    $item->photo_original_ref = null;
+                    $item->photo_cutout_ref = null;
+                } elseif ($validated['photo_action'] === 'replace') {
+                    $directory = public_path('uploads/items');
+                    File::ensureDirectoryExists($directory);
+                    $filename = Str::uuid()->toString() . '.' . $request->file('photo')->extension();
+                    $request->file('photo')->move($directory, $filename);
+                    $newPhoto = 'uploads/items/' . $filename;
+                    $item->photo_original_ref = $newPhoto;
+                    $item->photo_cutout_ref = $newPhoto;
+                }
+                $item->version++;
+                $item->save();
+                if ($change !== 0) {
+                    StockMovement::create([
+                        'group_id' => $group->id,
+                        'item_id' => $item->id,
+                        'user_id' => $user->id,
+                        'operation' => 'manual',
+                        'quantity_change' => $change,
+                        'note' => $item->name,
+                        'operated_at' => now(),
+                    ]);
+                }
+
+                return true;
+            });
+        } catch (\Throwable $exception) {
+            if ($newPhoto) {
+                File::delete(public_path($newPhoto));
+            }
+            throw $exception;
+        }
+        if (! $saved) {
+            return back()->withInput()->withErrors(['version' => '別の操作で商品が更新されました。再読み込みして内容を確認してください。']);
+        }
+
+        return redirect()->route('items.index')->with('success', '商品を更新しました。');
+    }
+
     public function updateStock(Request $request, $id)
     {
         $validated = $request->validate(['change' => ['required', 'integer', 'between:-9999,9999']]);
@@ -148,6 +239,7 @@ class ItemController extends Controller
             $actualChange = $newStock - $item->stock_quantity;
             if ($actualChange !== 0) {
                 $item->stock_quantity = $newStock;
+                $item->version++;
                 $item->save();
                 StockMovement::create([
                     'group_id' => $group->id,
