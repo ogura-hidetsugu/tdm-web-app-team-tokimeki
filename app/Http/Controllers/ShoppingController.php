@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Item;
 use App\Models\ShoppingEntry;
+use App\Models\StockMovement;
 use App\Models\Store;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class ShoppingController extends Controller
@@ -122,34 +125,70 @@ class ShoppingController extends Controller
         return redirect()->route('shopping.create')->with('success', '「' . $request->input('name') . '」を追加しました！');
     }
 
-    public function toggle($id)
+    public function toggle(Request $request, $id)
     {
+        $validated = $request->validate(['status' => ['required', 'in:購入済,未購入']]);
         $group = $this->ensureCurrentGroup();
-        $entry = ShoppingEntry::where('group_id', $group->id)->findOrFail($id);
         $user = $this->currentUser();
 
-        if ($entry->status === '未購入') {
-            $entry->status = '購入済';
-            $entry->purchased_by_user_id = $user ? $user->id : null;
-            $entry->purchased_at = now();
-            $msg = '「' . $entry->name . '」を購入済みにしました！';
-        } else {
-            $entry->status = '未購入';
-            $entry->purchased_by_user_id = null;
-            $entry->purchased_at = null;
-            $msg = '「' . $entry->name . '」を未購入に戻しました！';
-        }
-        $entry->save();
+        $result = DB::transaction(function () use ($id, $group, $user, $validated) {
+            $entry = ShoppingEntry::where('group_id', $group->id)->lockForUpdate()->findOrFail($id);
+            $targetStatus = $validated['status'];
+            if ($entry->status === $targetStatus) {
+                return ['success', 'すでに指定の状態です。在庫は変更していません。'];
+            }
 
-        return back()->with('success', $msg);
+            $item = null;
+            if ($entry->item_id !== null) {
+                $item = Item::where('group_id', $group->id)->lockForUpdate()->findOrFail($entry->item_id);
+                if ($targetStatus === '未購入' && $item->stock_quantity < 1) {
+                    return ['error', '在庫が0個のため未購入に戻せません。在庫を確認してください。'];
+                }
+            }
+
+            if ($item) {
+                $change = $targetStatus === '購入済' ? 1 : -1;
+                $item->stock_quantity += $change;
+                $item->save();
+                StockMovement::create([
+                    'group_id' => $group->id,
+                    'item_id' => $item->id,
+                    'shopping_entry_id' => $entry->id,
+                    'user_id' => $user->id,
+                    'operation' => $change > 0 ? 'purchase' : 'cancel',
+                    'quantity_change' => $change,
+                    'note' => $item->name,
+                    'operated_at' => now(),
+                ]);
+            }
+
+            $entry->status = $targetStatus;
+            $entry->purchased_by_user_id = $targetStatus === '購入済' ? $user->id : null;
+            $entry->purchased_at = $targetStatus === '購入済' ? now() : null;
+            $entry->save();
+
+            $message = '「' . $entry->name . '」を' . ($targetStatus === '購入済' ? '購入済みにしました。' : '未購入に戻しました。');
+            if (! $item) {
+                $message .= '在庫の商品に紐付いていないため、在庫は変更していません。';
+            }
+
+            return ['success', $message];
+        }, 3);
+
+        return back()->with($result[0], $result[1]);
     }
 
     public function destroy($id)
     {
         $group = $this->ensureCurrentGroup();
-        $entry = ShoppingEntry::where('group_id', $group->id)->findOrFail($id);
-        $name = $entry->name;
-        $entry->delete();
+        $name = DB::transaction(function () use ($id, $group) {
+            $entry = ShoppingEntry::where('group_id', $group->id)->lockForUpdate()->findOrFail($id);
+            StockMovement::where('shopping_entry_id', $entry->id)->update(['shopping_entry_id' => null]);
+            $name = $entry->name;
+            $entry->delete();
+
+            return $name;
+        }, 3);
 
         return back()->with('success', '「' . $name . '」を取り消しました。');
     }

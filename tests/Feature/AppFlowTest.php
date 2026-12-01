@@ -127,12 +127,12 @@ class AppFlowTest extends TestCase
         $this->get('/shopping/create')->assertStatus(200);
 
         // 購入済みへ切り替え
-        $this->post('/shopping/' . $entry->id . '/toggle')->assertRedirect();
+        $this->post('/shopping/' . $entry->id . '/toggle', ['status' => '購入済'])->assertRedirect();
         $this->assertSame('購入済', $entry->fresh()->status);
         $this->assertSame($user->id, $entry->fresh()->purchased_by_user_id);
 
         // 未購入に戻す
-        $this->post('/shopping/' . $entry->id . '/toggle')->assertRedirect();
+        $this->post('/shopping/' . $entry->id . '/toggle', ['status' => '未購入'])->assertRedirect();
         $this->assertSame('未購入', $entry->fresh()->status);
 
         // 削除
@@ -207,7 +207,7 @@ class AppFlowTest extends TestCase
 
         $this->post('/items/' . $itemA->id . '/stock', ['change' => 1])->assertNotFound();
         $this->delete('/items/' . $itemA->id)->assertNotFound();
-        $this->post('/shopping/' . $entryA->id . '/toggle')->assertNotFound();
+        $this->post('/shopping/' . $entryA->id . '/toggle', ['status' => '購入済'])->assertNotFound();
         $this->delete('/shopping/' . $entryA->id)->assertNotFound();
         $this->post('/notifications/add/' . $itemA->id)->assertNotFound();
     }
