@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
@@ -50,6 +51,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [ItemController::class, 'store'])->name('store');
         Route::post('/{id}/stock', [ItemController::class, 'updateStock'])->name('updateStock');
         Route::delete('/{id}', [ItemController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::prefix('categories')->name('categories.')->group(function () {
+        Route::get('/', [CategoryController::class, 'index'])->name('index');
+        Route::post('/', [CategoryController::class, 'store'])->name('store');
+        Route::put('/{id}', [CategoryController::class, 'update'])->name('update');
+        Route::post('/{id}/move', [CategoryController::class, 'move'])->name('move');
+        Route::delete('/{id}', [CategoryController::class, 'destroy'])->name('destroy');
     });
 
     // 家族と共有
