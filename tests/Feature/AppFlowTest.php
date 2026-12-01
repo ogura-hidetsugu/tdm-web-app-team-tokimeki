@@ -18,6 +18,8 @@ class AppFlowTest extends TestCase
     private function registerAndGetUser(string $email = 'tester@example.com'): User
     {
         $this->post('/register', [
+            'display_name' => 'テストユーザー',
+            'family_choice' => 'create',
             'email' => $email,
             'password' => 'password123',
             'password_confirmation' => 'password123',

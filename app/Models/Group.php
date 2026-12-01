@@ -11,6 +11,21 @@ class Group extends Model
 
     protected $fillable = ['name'];
 
+    protected $hidden = ['invite_code'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Group $group) {
+            if (! $group->invite_code) {
+                do {
+                    $code = bin2hex(random_bytes(16));
+                } while (static::where('invite_code', $code)->exists());
+
+                $group->invite_code = $code;
+            }
+        });
+    }
+
     public function memberships()
     {
         return $this->hasMany(Membership::class);

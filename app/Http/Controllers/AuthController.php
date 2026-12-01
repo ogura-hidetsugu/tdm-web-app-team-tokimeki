@@ -73,12 +73,19 @@ class AuthController extends Controller
     {
         $request->merge([
             'email' => trim((string) $request->input('email')),
+            'display_name' => trim((string) $request->input('display_name')),
+            'invite_code' => trim((string) $request->input('invite_code')),
         ]);
 
         $validated = $request->validate([
+            'display_name' => ['required', 'string', 'max:50'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'family_choice' => ['required', 'in:create,join'],
+            'invite_code' => ['nullable', 'string', 'max:32', 'required_if:family_choice,join', 'prohibited_if:family_choice,create'],
         ], [
+            'display_name.required' => '表示名を入力してください。',
+            'display_name.max' => '表示名は50文字以内で入力してください。',
             'email.required' => 'メールアドレスを入力してください。',
             'email.email' => '正しいメールアドレスの形式で入力してください。',
             'email.max' => 'メールアドレスは255文字以内で入力してください。',
@@ -86,31 +93,42 @@ class AuthController extends Controller
             'password.required' => 'パスワードを入力してください。',
             'password.min' => 'パスワードは8文字以上で入力してください。',
             'password.confirmed' => 'パスワード（確認）と一致しません。',
+            'family_choice.required' => '家族の作成または招待コードでの参加を選んでください。',
+            'invite_code.required_if' => '招待コードを入力してください。',
+            'invite_code.prohibited_if' => '新しい家族を作る場合は招待コードを空欄にしてください。',
         ]);
 
         $user = DB::transaction(function () use ($validated) {
-            $displayName = Str::limit(Str::before($validated['email'], '@'), 50, '');
-            $resolvedName = $displayName !== '' ? $displayName : 'ユーザー';
+            $group = null;
+            if ($validated['family_choice'] === 'join') {
+                $group = Group::where('invite_code', $validated['invite_code'])->lockForUpdate()->first();
+                if (! $group) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'invite_code' => '招待コードが正しくありません。家族に確認してください。',
+                    ]);
+                }
+            }
 
             $user = User::create([
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
-                'display_name' => $resolvedName,
+                'display_name' => $validated['display_name'],
                 'is_active' => true,
             ]);
 
-            $group = Group::create([
-                'name' => Str::limit($resolvedName . 'のおうち', 50, ''),
-            ]);
+            if (! $group) {
+                $group = Group::create([
+                    'name' => Str::limit($validated['display_name'] . 'のおうち', 50, ''),
+                ]);
+                $group->seedDefaults();
+            }
 
             Membership::create([
                 'user_id' => $user->id,
                 'group_id' => $group->id,
-                'role' => 'admin',
+                'role' => $validated['family_choice'] === 'join' ? 'member' : 'admin',
                 'is_active' => true,
             ]);
-
-            $group->seedDefaults();
 
             return $user;
         });

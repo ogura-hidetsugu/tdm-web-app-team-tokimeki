@@ -135,6 +135,19 @@
     <form method="POST" action="{{ route('register.store') }}" class="space-y-4">
         @csrf
 
+        <div>
+            <label for="display_name" class="block text-xs sm:text-sm font-bold text-brand-textDark mb-1.5 font-rounded">表示名</label>
+            <input id="display_name" name="display_name" type="text" value="{{ old('display_name') }}" required maxlength="50" autocomplete="nickname" class="w-full h-11 px-4 rounded-xl border-2 border-[#C7D3E3] bg-white text-sm text-brand-textDark focus:outline-none focus:border-brand-blue">
+        </div>
+
+        <fieldset class="space-y-2 text-sm font-bold text-brand-textDark font-rounded">
+            <legend class="mb-1">家族の設定</legend>
+            <label class="block"><input type="radio" name="family_choice" value="create" @checked(old('family_choice', 'create') === 'create')> 新しい家族を作る</label>
+            <label class="block"><input type="radio" name="family_choice" value="join" @checked(old('family_choice') === 'join')> 招待コードで参加する</label>
+            <label for="invite_code" class="block">招待コード（参加する場合のみ）</label>
+            <input id="invite_code" name="invite_code" type="text" maxlength="32" autocomplete="off" class="w-full h-11 px-4 rounded-xl border-2 border-[#C7D3E3] bg-white text-sm text-brand-textDark focus:outline-none focus:border-brand-blue">
+        </fieldset>
+
         <!-- メールアドレス -->
         <div>
             <label for="email" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-brand-textDark mb-1.5 pl-0.5 font-rounded">
