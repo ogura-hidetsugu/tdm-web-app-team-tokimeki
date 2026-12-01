@@ -63,6 +63,7 @@ class HomeController extends Controller
 
         // 家族メンバー
         $familyMembers = Membership::where('group_id', $group->id)
+            ->where('is_active', true)
             ->with('user')
             ->get();
 
