@@ -190,8 +190,9 @@
                                     </form>
 
                                     <!-- 丸いチェックトグルボタン (画像1の青い丸) -->
-                                    <form action="{{ route('shopping.toggle', $item->id) }}" method="POST">
+                                    <form action="{{ route('shopping.toggle', $item->id) }}" method="POST" class="shopping-status-form">
                                         @csrf
+                                        <input type="hidden" name="status" value="購入済">
                                         <button type="submit" class="w-9 h-9 rounded-full border-2 border-brand-blue hover:bg-blue-100 flex items-center justify-center transition group/btn" title="購入済みにする">
                                             <svg class="w-5 h-5 text-transparent group-hover/btn:text-brand-blue/50 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                                                 <polyline points="20 6 9 17 4 12" />
@@ -223,8 +224,9 @@
                             @foreach($purchasedItems as $pItem)
                                 <div class="py-3 flex items-center justify-between px-2">
                                     <div class="flex items-center gap-3">
-                                        <form action="{{ route('shopping.toggle', $pItem->id) }}" method="POST">
+                                        <form action="{{ route('shopping.toggle', $pItem->id) }}" method="POST" class="shopping-status-form">
                                             @csrf
+                                            <input type="hidden" name="status" value="未購入">
                                             <button type="submit" class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center" title="未購入に戻す">
                                                 <svg class="w-4 h-4 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                                                     <polyline points="20 6 9 17 4 12" />
@@ -339,10 +341,10 @@
             <div class="bg-gradient-to-br from-[#EAF2FC] to-[#F3F7FD] rounded-[32px] p-6 border border-blue-200 shadow-card">
                 <div class="flex items-center gap-3 mb-3">
                     <span class="text-2xl">👨‍👩‍👧</span>
-                    <h3 class="font-black text-[#2D415A] font-rounded text-sm">家族みんなに通知されます</h3>
+                    <h3 class="font-black text-[#2D415A] font-rounded text-sm">家族で買い物リストを共有</h3>
                 </div>
                 <p class="text-xs text-slate-500 font-rounded leading-relaxed mb-4">
-                    あなたがリストに追加したアイテムや購入完了は、リアルタイムで家族全員に共有されます。
+                    買い物リストや購入状況を、同じ家族の画面で確認できます。
                 </p>
                 <a href="{{ route('family.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:underline">
                     家族の共有状況を見る ＞
@@ -354,4 +356,18 @@
     </div>
 
 </div>
+<script>
+    document.querySelectorAll('.shopping-status-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (form.dataset.submitting === 'true') {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitting = 'true';
+            form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+                button.disabled = true;
+            });
+        });
+    });
+</script>
 @endsection

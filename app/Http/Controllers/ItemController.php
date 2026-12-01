@@ -6,6 +6,7 @@ use App\Models\AppNotification;
 use App\Models\Category;
 use App\Models\Item;
 use App\Models\ShoppingEntry;
+use App\Models\StockMovement;
 use App\Models\Store;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,49 +87,93 @@ class ItemController extends Controller
         $cycleDays = $request->input('purchase_cycle_days', 30);
         $photoPath = $this->storeCapturedPhoto($request->input('photo_captured'));
 
-        $item = Item::create([
-            'group_id' => $group->id,
-            'name' => $request->input('name'),
-            'category_id' => $categoryId,
-            'default_store_id' => $defaultStoreId,
-            'memo' => $request->input('memo'),
-            'photo_original_ref' => $photoPath,
-            'photo_cutout_ref' => $photoPath,
-            'photo_display' => $request->input('photo_display', 'cutout'),
-            'product_url' => $request->input('product_url'),
-            'is_recurring' => $isRecurring,
-            'purchase_cycle_days' => $isRecurring ? $cycleDays : null,
-            'stock_quantity' => $request->input('stock_quantity', 1),
-            'reorder_level' => 1,
-            'created_by_user_id' => $user->id,
-        ]);
-
-        if ($request->boolean('add_to_shopping_list', false)) {
-            ShoppingEntry::create([
+        $item = DB::transaction(function () use ($group, $request, $categoryId, $defaultStoreId, $photoPath, $isRecurring, $cycleDays, $user) {
+            $item = Item::create([
                 'group_id' => $group->id,
-                'item_id' => $item->id,
-                'name' => $item->name,
-                'store_id' => $item->default_store_id,
-                'memo' => $item->memo,
-                'status' => '未購入',
-                'added_by_user_id' => $user->id,
+                'name' => $request->input('name'),
+                'category_id' => $categoryId,
+                'default_store_id' => $defaultStoreId,
+                'memo' => $request->input('memo'),
+                'photo_original_ref' => $photoPath,
+                'photo_cutout_ref' => $photoPath,
+                'photo_display' => $request->input('photo_display', 'cutout'),
+                'product_url' => $request->input('product_url'),
+                'is_recurring' => $isRecurring,
+                'purchase_cycle_days' => $isRecurring ? $cycleDays : null,
+                'stock_quantity' => $request->input('stock_quantity', 1),
+                'reorder_level' => 1,
+                'created_by_user_id' => $user->id,
             ]);
-        }
+
+            if ($item->stock_quantity > 0) {
+                StockMovement::create([
+                    'group_id' => $group->id,
+                    'item_id' => $item->id,
+                    'user_id' => $user->id,
+                    'operation' => 'initial',
+                    'quantity_change' => $item->stock_quantity,
+                    'note' => $item->name,
+                    'operated_at' => now(),
+                ]);
+            }
+
+            if ($request->boolean('add_to_shopping_list', false)) {
+                ShoppingEntry::create([
+                    'group_id' => $group->id,
+                    'item_id' => $item->id,
+                    'name' => $item->name,
+                    'store_id' => $item->default_store_id,
+                    'memo' => $item->memo,
+                    'status' => '未購入',
+                    'added_by_user_id' => $user->id,
+                ]);
+            }
+
+            return $item;
+        }, 3);
 
         return redirect()->route('items.index')->with('success', '「' . $item->name . '」をおうちの在庫に登録しました！');
     }
 
     public function updateStock(Request $request, $id)
     {
+        $validated = $request->validate(['change' => ['required', 'integer', 'between:-9999,9999']]);
         $group = $this->ensureCurrentGroup();
-        $item = Item::where('group_id', $group->id)->findOrFail($id);
+        $user = $this->currentUser();
+        [$name, $newStock] = DB::transaction(function () use ($id, $group, $user, $validated) {
+            $item = Item::where('group_id', $group->id)->lockForUpdate()->findOrFail($id);
+            $newStock = max(0, $item->stock_quantity + (int) $validated['change']);
+            $actualChange = $newStock - $item->stock_quantity;
+            if ($actualChange !== 0) {
+                $item->stock_quantity = $newStock;
+                $item->save();
+                StockMovement::create([
+                    'group_id' => $group->id,
+                    'item_id' => $item->id,
+                    'user_id' => $user->id,
+                    'operation' => 'manual',
+                    'quantity_change' => $actualChange,
+                    'note' => $item->name,
+                    'operated_at' => now(),
+                ]);
+            }
 
-        $change = (int) $request->input('change', 0);
-        $newStock = max(0, $item->stock_quantity + $change);
-        $item->stock_quantity = $newStock;
-        $item->save();
+            return [$item->name, $newStock];
+        }, 3);
 
-        return back()->with('success', "「{$item->name}」の在庫を {$newStock} 個に更新しました。");
+        return back()->with('success', "「{$name}」の在庫を {$newStock} 個に更新しました。");
+    }
+
+    public function history()
+    {
+        $group = $this->ensureCurrentGroup();
+        $movements = StockMovement::where('group_id', $group->id)
+            ->with(['item', 'user'])
+            ->orderByDesc('operated_at')
+            ->orderByDesc('id')
+            ->paginate(30);
+
+        return view('items.history', compact('group', 'movements'));
     }
 
     public function destroy($id)

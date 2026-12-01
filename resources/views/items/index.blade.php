@@ -27,9 +27,12 @@
             </div>
         </div>
 
-        <a href="{{ route('items.create') }}" class="pressable px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#6FA5FA] to-[#4887EA] text-white font-black font-rounded text-sm shadow-btn-blue flex items-center gap-2 hover:opacity-95">
-            <span>＋</span> 定期購入・アイテムを登録
-        </a>
+        <div class="flex flex-wrap gap-3">
+            <a href="{{ route('items.history') }}" class="pressable px-5 py-3.5 rounded-2xl bg-white border border-blue-200 text-brand-blue font-bold font-rounded text-sm hover:bg-blue-50">在庫履歴を見る</a>
+            <a href="{{ route('items.create') }}" class="pressable px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#6FA5FA] to-[#4887EA] text-white font-black font-rounded text-sm shadow-btn-blue flex items-center gap-2 hover:opacity-95">
+                <span>＋</span> 定期購入・アイテムを登録
+            </a>
+        </div>
     </div>
 
 
