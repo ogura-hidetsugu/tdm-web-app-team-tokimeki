@@ -309,7 +309,7 @@
 
             <!-- 家族へのクイックリアクションボタン -->
             <div class="pt-4 border-t border-slate-100">
-                <span class="text-xs font-bold text-slate-400 block mb-3 font-rounded">家族にメッセージを送る</span>
+                <span class="text-xs font-bold text-slate-400 block mb-3 font-rounded">リアクションを選ぶ</span>
                 <div class="grid grid-cols-3 gap-2">
                     <form action="{{ route('family.postReaction') }}" method="POST">
                         @csrf
