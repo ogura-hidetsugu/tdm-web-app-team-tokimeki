@@ -45,6 +45,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [ItemController::class, 'index'])->name('index');
         Route::get('/create', [ItemController::class, 'create'])->name('create');
         Route::get('/history', [ItemController::class, 'history'])->name('history');
+        Route::get('/{id}/edit', [ItemController::class, 'edit'])->name('edit');
+        Route::put('/{id}', [ItemController::class, 'update'])->name('update');
         Route::post('/', [ItemController::class, 'store'])->name('store');
         Route::post('/{id}/stock', [ItemController::class, 'updateStock'])->name('updateStock');
         Route::delete('/{id}', [ItemController::class, 'destroy'])->name('destroy');

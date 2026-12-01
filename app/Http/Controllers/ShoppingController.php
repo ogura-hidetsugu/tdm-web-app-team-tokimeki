@@ -200,6 +200,7 @@ class ShoppingController extends Controller
             if ($item) {
                 $change = $targetStatus === '購入済' ? 1 : -1;
                 $item->stock_quantity += $change;
+                $item->version++;
                 $item->save();
                 StockMovement::create([
                     'group_id' => $group->id,
