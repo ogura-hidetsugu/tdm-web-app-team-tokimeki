@@ -29,9 +29,10 @@ class ItemController extends Controller
             ->with(['category', 'defaultStore']);
 
         if ($selectedCategory !== 'all') {
-            $query->whereHas('category', function ($q) use ($selectedCategory) {
-                $q->where('name', $selectedCategory);
-            });
+            abort_unless(is_string($selectedCategory) && ctype_digit($selectedCategory), 404);
+            $category = Category::where('group_id', $group->id)->findOrFail($selectedCategory);
+            $selectedCategory = (string) $category->id;
+            $query->where('category_id', $category->id);
         }
 
         $items = $query->orderBy('id', 'desc')->get();
@@ -90,6 +91,9 @@ class ItemController extends Controller
 
         $item = DB::transaction(function () use ($group, $request, $categoryId, $defaultStoreId, $photoPath, $isRecurring, $cycleDays, $user) {
             Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            if ($categoryId && ! Category::where('group_id', $group->id)->whereKey($categoryId)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => 'カテゴリーが変更されました。再選択してください。']);
+            }
             $item = Item::create([
                 'group_id' => $group->id,
                 'name' => $request->input('name'),
@@ -170,6 +174,9 @@ class ItemController extends Controller
         try {
             $saved = DB::transaction(function () use ($id, $group, $user, $validated, $request, &$newPhoto) {
                 Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+                if (! empty($validated['category_id']) && ! Category::where('group_id', $group->id)->whereKey($validated['category_id'])->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => 'カテゴリーが変更されました。再選択してください。']);
+                }
                 $item = Item::where('group_id', $group->id)->whereNull('archived_at')->lockForUpdate()->findOrFail($id);
                 if ((int) $item->version !== (int) $validated['version']) {
                     return false;

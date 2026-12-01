@@ -222,105 +222,15 @@
                 <!-- 4列×2行のグリッド (PCでは広々配置) -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     
-                    <!-- 1. 食品 -->
-                    <a href="{{ route('items.index', ['category' => '食品']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <rect x="7" y="12" width="22" height="15" rx="3" fill="#FDBA74" stroke="#D97706" stroke-width="1.6" />
-                                <rect x="7" y="16" width="22" height="8" fill="#FEE2E2" />
-                                <ellipse cx="18" cy="20" rx="3" ry="2" fill="#EF4444" opacity="0.75" />
-                                <ellipse cx="18" cy="12" rx="11" ry="4.5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.6" />
-                                <ellipse cx="18" cy="12" rx="7" ry="2.5" fill="#CBD5E1" />
-                                <circle cx="15" cy="11.5" r="1.5" fill="#64748B" />
-                                <path d="M15 11.5L20 11" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">食品</span>
-                    </a>
-
-                    <!-- 2. 飲み物 -->
-                    <a href="{{ route('items.index', ['category' => '飲み物']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <rect x="15" y="4" width="6" height="4" rx="1" fill="#60A5FA" stroke="#2563EB" stroke-width="1.2" />
-                                <path d="M16 8H20L22 13H14L16 8Z" fill="#E0F2FE" stroke="#60A5FA" stroke-width="1.2" />
-                                <rect x="12" y="13" width="12" height="18" rx="2" fill="#E0F2FE" stroke="#60A5FA" stroke-width="1.4" />
-                                <circle cx="18" cy="21" r="4.5" fill="#BAE6FD" />
-                                <path d="M18 18C17 19.5 16 20.8 16 22C16 23.1 16.9 24 18 24C19.1 24 20 23.1 20 22C20 20.8 19 19.5 18 18Z" fill="#38BDF8" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">飲み物</span>
-                    </a>
-
-                    <!-- 3. 日用品 -->
-                    <a href="{{ route('items.index', ['category' => '日用品']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <path d="M18 7H13C12 7 11 8 11 9" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round" />
-                                <rect x="16" y="9" width="4" height="4" fill="#CBD5E1" />
-                                <rect x="11" y="13" width="14" height="18" rx="4" fill="#BAE6FD" stroke="#38BDF8" stroke-width="1.4" />
-                                <ellipse cx="18" cy="22" rx="4" ry="5" fill="#E0F2FE" />
-                                <circle cx="18" cy="22" r="1.5" fill="#0284C7" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">日用品</span>
-                    </a>
-
-                    <!-- 4. 消耗品 -->
-                    <a href="{{ route('items.index', ['category' => '消耗品']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <rect x="6" y="18" width="24" height="12" rx="2" fill="#93C5FD" stroke="#3B82F6" stroke-width="1.4" />
-                                <ellipse cx="18" cy="18" rx="7" ry="2.5" fill="#BFDBFE" />
-                                <path d="M14 18C14 14 15 10 17 8C19 12 21 11 23 9C22 13 22 16 22 18H14Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" stroke-linejoin="round" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">消耗品</span>
-                    </a>
-
-                    <!-- 5. コスメ -->
-                    <a href="{{ route('items.index', ['category' => 'コスメ']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <ellipse cx="18" cy="24" rx="10" ry="5.5" fill="#FEE2E2" stroke="#F472B6" stroke-width="1.4" />
-                                <ellipse cx="18" cy="23.5" rx="7.5" ry="3.5" fill="#FDE047" opacity="0.4" />
-                                <ellipse cx="18" cy="14" rx="9" ry="5" fill="#FBCFE8" stroke="#F472B6" stroke-width="1.4" />
-                                <ellipse cx="18" cy="14" rx="7" ry="3.5" fill="#FFFFFF" opacity="0.8" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">コスメ</span>
-                    </a>
-
-                    <!-- 6. 薬・サプリ -->
-                    <a href="{{ route('items.index', ['category' => '薬・サプリ']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <circle cx="25" cy="24" r="4.5" fill="#E0F2FE" stroke="#60A5FA" stroke-width="1.4" />
-                                <line x1="22" y1="24" x2="28" y2="24" stroke="#60A5FA" stroke-width="1.2" />
-                                <g transform="rotate(-35 15 17)">
-                                    <rect x="9" y="13" width="6" height="12" rx="3" fill="#60A5FA" stroke="#2563EB" stroke-width="1.4" />
-                                    <path d="M9 19H15V22C15 23.6 13.6 25 12 25C10.4 25 9 23.6 9 22V19Z" fill="#FFFFFF" />
-                                </g>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">薬・サプリ</span>
-                    </a>
-
-                    <!-- 7. その他 -->
-                    <a href="{{ route('items.index', ['category' => 'その他']) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
-                        <div class="w-12 h-12 mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <svg viewBox="0 0 36 36" fill="none" class="w-full h-full">
-                                <path d="M8 14L18 9L28 14V26L18 31L8 26V14Z" fill="#FDE68A" stroke="#D97706" stroke-width="1.4" stroke-linejoin="round" />
-                                <path d="M18 9V31" stroke="#D97706" stroke-width="1.4" />
-                                <path d="M8 14L18 19L28 14" stroke="#D97706" stroke-width="1.4" />
-                                <path d="M16 11L20 13V21L16 19V11Z" fill="#F59E0B" opacity="0.6" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-[#4B6282] font-rounded">その他</span>
-                    </a>
+                    @foreach($categories as $category)
+                        <a href="{{ route('items.index', ['category' => $category->id]) }}" class="pressable bg-white rounded-2xl p-4 border border-blue-100 shadow-cat flex flex-col items-center justify-center hover:border-brand-blue transition group">
+                            @include('categories.icon', ['icon' => $category->icon])
+                            <span class="text-sm font-bold text-[#4B6282] font-rounded">{{ $category->name }}</span>
+                        </a>
+                    @endforeach
 
                     <!-- 8. カテゴリー追加 -->
-                    <a href="{{ route('items.create') }}" class="pressable bg-brand-blueLight/85 rounded-2xl p-4 border border-blue-100/50 shadow-cat flex flex-col items-center justify-center hover:bg-blue-100 transition group">
+                    <a href="{{ route('categories.index') }}" class="pressable bg-brand-blueLight/85 rounded-2xl p-4 border border-blue-100/50 shadow-cat flex flex-col items-center justify-center hover:bg-blue-100 transition group">
                         <div class="w-12 h-12 mb-2 flex items-center justify-center text-brand-blue group-hover:scale-110 transition-transform">
                             <svg class="w-8 h-8 stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round">
                                 <line x1="12" y1="5" x2="12" y2="19" />
