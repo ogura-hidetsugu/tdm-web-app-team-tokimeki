@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AppNotification;
 use App\Models\Category;
+use App\Models\Group;
 use App\Models\Item;
 use App\Models\ShoppingEntry;
 use App\Models\StockMovement;
@@ -88,6 +89,7 @@ class ItemController extends Controller
         $photoPath = $this->storeCapturedPhoto($request->input('photo_captured'));
 
         $item = DB::transaction(function () use ($group, $request, $categoryId, $defaultStoreId, $photoPath, $isRecurring, $cycleDays, $user) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
             $item = Item::create([
                 'group_id' => $group->id,
                 'name' => $request->input('name'),
@@ -183,7 +185,8 @@ class ItemController extends Controller
         $name = $item->name;
         $photoRef = $item->photo_original_ref;
 
-        DB::transaction(function () use ($item) {
+        DB::transaction(function () use ($item, $group) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
             ShoppingEntry::where('item_id', $item->id)->update(['item_id' => null]);
             AppNotification::where('item_id', $item->id)->delete();
             DB::table('stock_movements')->where('item_id', $item->id)->update(['item_id' => null]);
