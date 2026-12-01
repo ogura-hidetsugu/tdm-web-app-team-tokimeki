@@ -90,11 +90,11 @@ class FamilyController extends Controller
         $this->ensureCurrentGroup();
 
         $messages = [
-            'bought' => '「買ったよ！」と家族に通知を送りました！🛒✨',
-            'used' => '「使ったよ！」と家族に通知を送りました！🧻✨',
-            'thanks' => '「ありがとう！」と家族にハートを送りました！💖',
+            'bought' => '「買ったよ！」を選びました。',
+            'used' => '「使ったよ！」を選びました。',
+            'thanks' => '「ありがとう！」を選びました。',
         ];
 
-        return back()->with('success', $messages[$reaction] ?? '家族にメッセージを送りました！');
+        return back()->with('success', $messages[$reaction] ?? 'リアクションを選びました。');
     }
 }
