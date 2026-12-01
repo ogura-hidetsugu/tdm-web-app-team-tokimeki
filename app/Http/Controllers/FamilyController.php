@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Group;
 use App\Models\Membership;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\ShoppingEntry;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class FamilyController extends Controller
@@ -16,7 +18,8 @@ class FamilyController extends Controller
     {
         $group = $this->ensureCurrentGroup();
 
-        $members = Membership::where('group_id', $group->id)->with('user')->get();
+        $members = Membership::where('group_id', $group->id)->where('is_active', true)->with('user')->get();
+        $isAdmin = $members->contains(fn ($member) => $member->user_id === auth()->id() && $member->role === 'admin');
 
         // 共有買い物リスト（最新の動き）
         $entries = ShoppingEntry::where('group_id', $group->id)
@@ -49,38 +52,86 @@ class FamilyController extends Controller
 
         $inviteCode = $group->invite_code;
 
-        return view('family.index', compact('group', 'members', 'entries', 'activities', 'inviteCode'));
+        return view('family.index', compact('group', 'members', 'entries', 'activities', 'inviteCode', 'isAdmin'));
     }
 
     public function addMember(Request $request)
     {
-        Validator::make($request->all(), [
-            'display_name' => 'required|string|max:50',
-            'role' => 'nullable|string|in:admin,member',
-        ], [
-            'display_name.required' => 'メンバーの呼び名を入力してください。',
-            'display_name.max' => '呼び名は50文字以内で入力してください。',
-        ])->validate();
-
+        $request->merge(['display_name' => trim((string) $request->input('display_name'))]);
+        $validated = $request->validate(['display_name' => ['required', 'string', 'max:50']]);
         $group = $this->ensureCurrentGroup();
-        $name = trim((string) $request->input('display_name'));
 
-        $email = 'family_' . Str::lower(Str::random(10)) . '@tokimeki.local';
-        $user = User::create([
-            'display_name' => $name,
-            'email' => $email,
-            'password' => Hash::make(Str::random(24)),
-            'is_active' => true,
-        ]);
+        DB::transaction(function () use ($group, $validated) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            $this->requireAdmin($group->id);
+            $user = User::create([
+                'display_name' => $validated['display_name'],
+                'email' => 'family_' . Str::lower(Str::random(10)) . '@tokimeki.local',
+                'password' => Hash::make(Str::random(24)),
+                'is_active' => false,
+                'is_placeholder' => true,
+            ]);
+            Membership::create(['user_id' => $user->id, 'group_id' => $group->id, 'role' => 'member', 'is_active' => true]);
+        });
 
-        Membership::create([
-            'user_id' => $user->id,
-            'group_id' => $group->id,
-            'role' => $request->input('role', 'member'),
-            'is_active' => true,
-        ]);
+        return back()->with('success', 'ログインしないメンバーを追加しました。');
+    }
 
-        return back()->with('success', "「{$name}」さんを家族グループに追加しました！");
+    private function requireAdmin(int $groupId): void
+    {
+        abort_unless(Membership::where('group_id', $groupId)->where('user_id', auth()->id())
+            ->where('is_active', true)->where('role', 'admin')->exists(), 403);
+    }
+
+    public function updateName(Request $request, $id)
+    {
+        $request->merge(['display_name' => trim((string) $request->input('display_name'))]);
+        $validated = $request->validate(['display_name' => ['required', 'string', 'max:50']]);
+        $group = $this->ensureCurrentGroup();
+        DB::transaction(function () use ($group, $id, $validated) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            $actor = Membership::where('group_id', $group->id)->where('user_id', auth()->id())->where('is_active', true)->firstOrFail();
+            $target = Membership::where('group_id', $group->id)->where('is_active', true)->with('user')->findOrFail($id);
+            abort_unless($target->user_id === auth()->id() || ($actor->role === 'admin' && $target->user && $target->user->is_placeholder), 403);
+            $target->user->update(['display_name' => $validated['display_name']]);
+        });
+
+        return back()->with('success', '表示名を変更しました。過去の表示にも反映されます。');
+    }
+
+    public function promote($id)
+    {
+        $group = $this->ensureCurrentGroup();
+        DB::transaction(function () use ($group, $id) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            $this->requireAdmin($group->id);
+            $target = Membership::where('group_id', $group->id)->where('is_active', true)->with('user')->findOrFail($id);
+            abort_if(! $target->user || $target->user->is_placeholder || ! $target->user->is_active, 403);
+            $target->update(['role' => 'admin']);
+        });
+
+        return back()->with('success', '管理者を追加しました。');
+    }
+
+    public function removeMember($id)
+    {
+        $group = $this->ensureCurrentGroup();
+        DB::transaction(function () use ($group, $id) {
+            Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            $actor = Membership::where('group_id', $group->id)->where('user_id', auth()->id())->where('is_active', true)->firstOrFail();
+            $target = Membership::where('group_id', $group->id)->where('is_active', true)->findOrFail($id);
+            abort_unless($actor->role === 'admin' || $target->user_id === auth()->id(), 403);
+            $active = Membership::where('group_id', $group->id)->where('is_active', true);
+            if ((clone $active)->where('user_id', $target->user_id)->count() !== 1) {
+                throw ValidationException::withMessages(['member' => '所属情報が重複しています。管理者に確認してください。']);
+            }
+            if ((clone $active)->count() <= 1 || ($target->role === 'admin' && (clone $active)->where('role', 'admin')->count() <= 1)) {
+                throw ValidationException::withMessages(['member' => '最後のメンバーまたは最後の管理者は外せません。']);
+            }
+            $target->update(['is_active' => false]);
+        });
+
+        return redirect()->route('groups.index')->with('success', '家族の所属を解除しました。アカウントと履歴は残ります。');
     }
 
     public function postReaction(Request $request)
