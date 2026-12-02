@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\Group;
 use App\Models\Item;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -34,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
             try {
                 if (Schema::hasTable('items') && Schema::hasTable('groups')) {
-                    $group = $user ? ($user->primaryGroup() ?? Group::first()) : null;
+                    $group = $user?->currentGroup();
                     if ($group) {
                         $headerGroupName = $group->name;
 

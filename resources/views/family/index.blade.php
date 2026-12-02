@@ -258,16 +258,35 @@
                                 </span>
                             </div>
                         </div>
-                        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold font-rounded">
-                            オンライン
-                        </span>
+                        <div class="space-y-2">
+                            @if($m->user && ($m->user_id === auth()->id() || ($isAdmin && $m->user->is_placeholder)))
+                                <form action="{{ route('family.updateName', $m->id) }}" method="POST" class="flex gap-1">
+                                    @csrf @method('PUT')
+                                    <input name="display_name" value="{{ $m->user->display_name }}" required maxlength="50" aria-label="表示名" class="w-28 border rounded-lg px-2 py-1 text-sm">
+                                    <button type="submit" class="text-xs text-brand-blue font-bold">名前を保存</button>
+                                </form>
+                            @endif
+                            @if($isAdmin && $m->role !== 'admin' && $m->user && $m->user->is_active && !$m->user->is_placeholder)
+                                <form action="{{ route('family.promote', $m->id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="text-xs text-brand-blue font-bold" onclick="return confirm('このメンバーを管理者にしますか？')">管理者にする</button>
+                                </form>
+                            @endif
+                            @if($isAdmin || $m->user_id === auth()->id())
+                                <form action="{{ route('family.removeMember', $m->id) }}" method="POST">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="text-xs text-red-600 font-bold" onclick="return confirm('家族の所属を解除しますか？アカウントと履歴は残ります。')">{{ $m->user_id === auth()->id() ? '家族を退出' : '家族から外す' }}</button>
+                                </form>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
 
             <!-- 新しい家族メンバーを招待・追加フォーム -->
+            @if($isAdmin)
             <div class="pt-4 border-t border-slate-100">
-                <h4 class="text-sm font-black text-[#2D415A] font-rounded mb-3">新しい家族を追加する</h4>
+                <h4 class="text-sm font-black text-[#2D415A] font-rounded mb-3">ログインしない家族メンバーを追加する</h4>
                 <form action="{{ route('family.addMember') }}" method="POST" class="flex gap-2">
                     @csrf
                     <input type="text" name="display_name" required placeholder="呼び名（例: おばあちゃん、長男）" class="flex-1 px-4 py-3 rounded-2xl border border-blue-200 text-sm focus:outline-none focus:border-brand-blue font-rounded">
@@ -276,6 +295,8 @@
                     </button>
                 </form>
             </div>
+            @endif
+            <a href="{{ route('groups.index') }}" class="text-sm text-brand-blue font-bold">家族の選択・招待コードで参加</a>
         </div>
 
 

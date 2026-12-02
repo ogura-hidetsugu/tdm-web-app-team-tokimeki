@@ -43,8 +43,8 @@
             すべて
         </a>
         @foreach($categories as $cat)
-            <a href="{{ route('items.index', ['category' => $cat->name]) }}" 
-               class="px-5 py-2.5 rounded-full font-black text-sm font-rounded transition whitespace-nowrap {{ $selectedCategory === $cat->name ? 'bg-brand-blue text-white shadow-btn-blue' : 'bg-white text-[#44566C] border border-blue-100 hover:bg-blue-50' }}">
+            <a href="{{ route('items.index', ['category' => $cat->id]) }}"
+               class="px-5 py-2.5 rounded-full font-black text-sm font-rounded transition whitespace-nowrap {{ $selectedCategory === (string) $cat->id ? 'bg-brand-blue text-white shadow-btn-blue' : 'bg-white text-[#44566C] border border-blue-100 hover:bg-blue-50' }}">
                 {{ $cat->name }}
             </a>
         @endforeach
@@ -60,7 +60,7 @@
                     <!-- 上部バッジ ＆ 削除 -->
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-blue-50 text-brand-blue border border-blue-100 font-rounded">
-                            {{ $item->category ? $item->category->name : 'その他' }}
+                            {{ $item->category ? $item->category->name : '未設定' }}
                         </span>
 
                         <a href="{{ route('items.edit', $item->id) }}" class="text-sm font-bold text-brand-blue hover:underline">編集</a>
