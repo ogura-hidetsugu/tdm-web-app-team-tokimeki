@@ -23,6 +23,7 @@ class User extends Authenticatable
         'email',
         'password',
         'is_active',
+        'is_placeholder',
     ];
 
     public function memberships()
@@ -43,8 +44,27 @@ class User extends Authenticatable
         return $this->groups()
             ->wherePivot('is_active', true)
             ->orderBy('groups.id')
-            ->first()
-            ?? $this->groups()->orderBy('groups.id')->first();
+            ->first();
+    }
+
+    public function currentGroup(): ?Group
+    {
+        $key = 'current_group.' . $this->id;
+        $selected = session()->get($key);
+        $groups = $this->groups()->wherePivot('is_active', true);
+
+        if ($selected !== null) {
+            return $groups->where('groups.id', $selected)->first();
+        }
+
+        $activeGroups = $groups->orderBy('groups.id')->limit(2)->get();
+        if ($activeGroups->count() !== 1 || $this->memberships()->count() !== 1) {
+            return null;
+        }
+
+        session()->put($key, $activeGroups->first()->id);
+
+        return $activeGroups->first();
     }
 
     /**

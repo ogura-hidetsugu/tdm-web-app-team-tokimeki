@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\GroupMembershipController;
+use App\Http\Middleware\RequireCurrentGroup;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ShoppingController;
@@ -19,7 +22,11 @@ Route::middleware('guest')->group(function () {
 // ログイン済み向けルート
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/groups', [GroupMembershipController::class, 'index'])->name('groups.index');
+    Route::post('/groups/join', [GroupMembershipController::class, 'join'])->middleware('throttle:5,1')->name('groups.join');
+    Route::post('/groups/{id}/select', [GroupMembershipController::class, 'select'])->name('groups.select');
 
+    Route::middleware(RequireCurrentGroup::class)->group(function () {
     // ホーム画面
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::get('/home', [HomeController::class, 'index']);
@@ -52,10 +59,22 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{id}', [ItemController::class, 'destroy'])->name('destroy');
     });
 
+    Route::prefix('categories')->name('categories.')->group(function () {
+        Route::get('/', [CategoryController::class, 'index'])->name('index');
+        Route::post('/', [CategoryController::class, 'store'])->name('store');
+        Route::put('/{id}', [CategoryController::class, 'update'])->name('update');
+        Route::post('/{id}/move', [CategoryController::class, 'move'])->name('move');
+        Route::delete('/{id}', [CategoryController::class, 'destroy'])->name('destroy');
+    });
+
     // 家族と共有
     Route::prefix('family')->name('family.')->group(function () {
         Route::get('/', [FamilyController::class, 'index'])->name('index');
         Route::post('/members', [FamilyController::class, 'addMember'])->name('addMember');
+        Route::put('/members/{id}/name', [FamilyController::class, 'updateName'])->name('updateName');
+        Route::post('/members/{id}/promote', [FamilyController::class, 'promote'])->name('promote');
+        Route::delete('/members/{id}', [FamilyController::class, 'removeMember'])->name('removeMember');
         Route::post('/reaction', [FamilyController::class, 'postReaction'])->name('postReaction');
+    });
     });
 });
