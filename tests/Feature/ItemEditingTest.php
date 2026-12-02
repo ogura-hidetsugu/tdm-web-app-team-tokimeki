@@ -96,6 +96,24 @@ class ItemEditingTest extends TestCase
         $this->assertFileExists(public_path($path));
     }
 
+    public function test_edit_form_shows_accessible_controls_and_conflict_reload_only_when_needed(): void
+    {
+        [$user, $group, $item] = $this->family();
+        $category = Category::create(['group_id' => $group->id, 'name' => '食品']);
+        $store = Store::create(['group_id' => $group->id, 'name' => 'スーパー']);
+        $item->update(['category_id' => $category->id, 'default_store_id' => $store->id]);
+        $url = '/items/' . $item->id . '/edit';
+        $this->get($url)->assertOk()->assertSee('基本情報')->assertSee('在庫数を1個増やす')
+            ->assertSee('name="category_id" value="' . $category->id . '" checked', false)
+            ->assertSee('name="default_store_id" value="' . $store->id . '" checked', false)
+            ->assertSee('name="photo_action" value="keep" checked', false)
+            ->assertDontSee('最新の情報を読み込む');
+        $payload = $this->payload($item->fresh());
+        $this->post('/items/' . $item->id . '/stock', ['change' => 1])->assertRedirect();
+        $this->from($url)->put('/items/' . $item->id, $payload)->assertSessionHasErrors('version');
+        $this->get($url)->assertOk()->assertSee('最新の情報を読み込む')->assertSee('value="変更後"', false);
+    }
+
     public function test_home_renders_both_targets_and_requests_are_idempotent(): void
     {
         [$user, $group, $item] = $this->family();
